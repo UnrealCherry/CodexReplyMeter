@@ -10,3 +10,6 @@
 !src/renderer.js
 !tests/
 !tests/usage.test.cjs
+!docs/
+!docs/preview.png
+!docs/history.png

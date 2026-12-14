@@ -2,6 +2,19 @@
 
 Windows 版 Codex 桌面客户端的独立启动器。任务运行时在输入框上方显示本轮用量，结束后收起。已完成的回复下方保留各自的统计和「历史」入口。
 
+[下载 Windows x64 版](https://github.com/UnrealCherry/CodexReplyMeter/releases/latest)
+
+![运行中的任务在输入框上方显示实时命中率，已完成的回复下方显示本轮统计](docs/preview.png)
+
+<details>
+<summary>查看本会话历史记录截图</summary>
+
+![各轮的时间、输入、输出、缓存命中率、速度和耗时](docs/history.png)
+
+</details>
+
+截图来自本地演示页面，统计组件使用本项目代码渲染。对话和数值均为示例。
+
 ## 使用
 
 1. 从 [Releases](https://github.com/UnrealCherry/CodexReplyMeter/releases/latest) 下载 Windows x64 压缩包，解压后运行 CodexReplyMeter.exe。程序未签名。
