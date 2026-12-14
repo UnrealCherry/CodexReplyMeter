@@ -1,3 +1,4 @@
+const models = require("./model.cjs");
 const fs = require("fs"),
   path = require("path"),
   os = require("os");
@@ -88,10 +89,10 @@ function read(file) {
       while ((k = data.indexOf(10, at)) >= 0) {
         const line = data.subarray(at, k);
         at = k + 1;
+        const kind = line.subarray(0, 400).toString();
         if (
-          !line.includes('"event_msg"') ||
-          !/(task_started|task_complete|turn_aborted|token_count)/.test(
-            line.subarray(0, 400).toString(),
+          !/(turn_context|token_usage_record|model_reroute|task_started|task_complete|turn_aborted|token_count)/.test(
+            kind,
           )
         )
           continue;
@@ -99,6 +100,13 @@ function read(file) {
           const m = JSON.parse(line.toString());
           if (m.type === "event_msg")
             record(s, m.payload, Date.parse(m.timestamp));
+          if (
+            m.type === "turn_context" ||
+            m.type === "token_usage_record" ||
+            m.payload?.type === "model_reroute"
+          ) {
+            models.observe(s, m, path.basename(file, ".jsonl").slice(-36));
+          }
         } catch {}
       }
       prefix = Buffer.from(data.subarray(at));
@@ -148,6 +156,8 @@ function load(id) {
     for (const t of JSON.parse(fs.readFileSync(file, "utf8"))) {
       if (!uuid.test(t.id)) continue;
       const entry = { id: t.id };
+      for (const k of ["request", "used", "effort", "reroute", "different"])
+        if (models.clean(t[k])) entry[k] = t[k];
       for (const key of [
         "start",
         "end",
@@ -177,13 +187,19 @@ function snapshot(id, turns, all = false, now = Date.now()) {
   let live = null;
   if (f) {
     const s = read(f);
-    if (s.rows !== h.source || s.rows.size !== h.count || h.dirty) {
+    if (
+      s.changed ||
+      s.rows !== h.source ||
+      s.rows.size !== h.count ||
+      h.dirty
+    ) {
       for (const [key, row] of s.rows) {
-        if (JSON.stringify(row) !== JSON.stringify(h.rows.get(key))) {
+        if (!require("node:util").isDeepStrictEqual(row, h.rows.get(key))) {
           h.rows.set(key, row);
           h.dirty = true;
         }
       }
+      s.changed = false;
       h.source = s.rows;
       h.count = s.rows.size;
       if (h.dirty) {

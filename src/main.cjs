@@ -32,8 +32,28 @@ async function main() {
   fs.writeFileSync(path.join(base, "pid"), String(app.pid));
   app.on("exit", (code) => process.exit(code === 0 ? 0 : 1));
   app.on("error", () => process.exit(1));
+  const stopWatching = require("./model.cjs").watch(
+    process.env.CODEX_HOME || path.join(require("node:os").homedir(), ".codex"),
+    require("./usage.cjs").read,
+    (line) => process.stdout.write(line + "\n"),
+    () => fs.existsSync(stopFile),
+  );
+  let quitting = false;
+  async function quit() {
+    if (quitting) return;
+    quitting = true;
+    stopWatching();
+    log("统计版已退出");
+    setTimeout(() => process.exit(0), 2500);
+    await call("Browser.close").catch(() => {});
+    setTimeout(() => process.exit(0), 500);
+  }
+  process.stdin.on("data", (data) => {
+    if (data.toString().trim() === "quit") quit();
+  });
+  process.stdin.on("end", quit);
   log("启动中");
-  for (;;) {
+  while (!quitting) {
     try {
       if (fs.existsSync(stopFile)) {
         for (const s of sessions.values()) {

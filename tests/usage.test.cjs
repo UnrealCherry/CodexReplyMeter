@@ -81,3 +81,55 @@ test("a cancelled task has no live indicator and no completed record", () => {
   assert.equal(state.rows.size, 0);
 });
 test.after(() => fs.rmSync(root, { recursive: true, force: true }));
+test("alert only on fresh mismatches in the same turn", () => {
+  const m = require("../src/model.cjs"),
+    notices = [];
+  const stop = m.watch(
+    root,
+    () => {},
+    (line) => notices.push(line),
+    () => false,
+  );
+  try {
+    const state = { turn: { id: turn }, rows: new Map() };
+    const observe = (type, props, ts = Date.now()) =>
+      m.observe(
+        state,
+        {
+          type,
+          payload: { turn_id: turn, ...props },
+          timestamp: new Date(ts).toISOString(),
+        },
+        id,
+      );
+    observe("turn_context", { model: "example-a", effort: "high" });
+    observe("token_usage_record", { model: "example-b", thread_id: turn });
+    observe("token_usage_record", { model: "example-b", turn_id: id });
+    observe("token_usage_record", { model: "example-a" });
+    assert.equal(state.turn.effort, "high");
+    assert.equal(state.turn.used, "example-a");
+    observe("token_usage_record", { model: "old" }, 1);
+    assert.equal(notices.length, 0);
+    observe("token_usage_record", { model: "example-b" });
+    observe("token_usage_record", { model: "example-b" });
+    assert.equal(notices.length, 1);
+    observe("event_msg", {
+      type: "model_reroute",
+      from_model: "example-a",
+      to_model: "example-c",
+    });
+    assert.equal(notices.length, 2);
+    assert.deepEqual(
+      m.server(
+        "server reported model example-a while requested model was example-b",
+      ),
+      ["example-b", "example-a"],
+    );
+    assert.equal(
+      m.server("server reported model example-a (matches requested model)"),
+      null,
+    );
+  } finally {
+    stop();
+  }
+});
