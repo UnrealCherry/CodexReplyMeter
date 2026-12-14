@@ -1,0 +1,12 @@
+*
+!.gitignore
+!README.md
+!build.ps1
+!src/
+!src/Launcher.cs
+!src/main.cjs
+!src/pipe.cjs
+!src/usage.cjs
+!src/renderer.js
+!tests/
+!tests/usage.test.cjs
